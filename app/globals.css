@@ -72,3 +72,5 @@ a { color: inherit; }
   .right-panel { order:2; display:block; }
   .panel { max-height:none; }
 }
+
+.risk-panel{margin-top:12px;padding:10px;border:1px solid rgba(53,214,208,.22);border-radius:9px;background:#0c1827}.risk-title{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px}.risk-title span{color:#8ea1b8;font-size:9px}.risk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}.risk-grid>div{display:grid;gap:4px;padding:8px;background:#ffffff05;border:1px solid #ffffff12;border-radius:7px}.risk-grid small{color:#91a4bc;font-size:9px}.risk-grid strong{font-size:13px;color:#d9f5f2}.risk-panel>p{margin:9px 0 0;color:#8da0b9;font-size:9px;line-height:1.5}

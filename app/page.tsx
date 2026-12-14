@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Globe2, RefreshCw, Signal } from "lucide-react";
 import WorldMap from "@/components/WorldMap";
+import SelectedRiskPanel from "@/components/SelectedRiskPanel";
 import type { IntelligencePayload, Observation } from "@/lib/contracts";
 
 const empty: IntelligencePayload = {
@@ -178,6 +179,7 @@ export default function HomePage() {
         <div className="observation-meta"><span>{selected.source}</span><span>{fmt(selected.observedAt)}</span></div>
         <p style={{fontSize:12,lineHeight:1.5,color:"var(--muted)"}}>{selected.detail}</p>
         {selected.sourceUrl && <a href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Open source record ↗</a>}
+        <SelectedRiskPanel selected={selected} observations={data.observations}/>
       </div>}
 
       <footer className="footer">
