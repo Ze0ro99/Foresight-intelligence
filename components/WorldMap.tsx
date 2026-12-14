@@ -33,7 +33,6 @@ export default function WorldMap({ observations, onSelect }: Props) {
           },
           layers: [{ id: "osm-base", type: "raster", source: "osm", paint: { "raster-opacity": 0.62, "raster-saturation": -0.7, "raster-contrast": 0.15 } }]
         },
-        attributionControl: true,
         maxTileCacheSize: 128
       });
       mapRef.current = map;
