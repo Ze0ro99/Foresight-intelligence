@@ -61,11 +61,11 @@ test("CISA KEV records are validated and sorted newest first", () => {
 
 test("RSS parser extracts source-labelled headlines and publication dates without accepting unsafe URLs", async () => {
   const { parseRssFeedItems } = await import("../lib/contracts.mjs");
-  const xml = \`<?xml version="1.0"?><rss version="2.0"><channel>
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel>
     <item><title><![CDATA[World &amp; Markets]]></title><link>https://news.example/world</link><pubDate>Mon, 14 Dec 2026 10:00:00 GMT</pubDate></item>
     <item><title>Unsafe</title><link>javascript:alert(1)</link><pubDate>Mon, 14 Dec 2026 11:00:00 GMT</pubDate></item>
     <item><title>Old headline</title><link>http://news.example/old</link></item>
-  </channel></rss>\`;
+  </channel></rss>`;
   const result = parseRssFeedItems(xml,"Publisher A",10);
   assert.equal(result.length,1);
   assert.equal(result[0].title,"World & Markets");
