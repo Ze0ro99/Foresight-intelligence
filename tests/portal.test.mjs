@@ -57,3 +57,25 @@ test("CISA KEV records are validated and sorted newest first", () => {
   ],20);
   assert.deepEqual(result.map(item=>item.cveID),["CVE-2026-3000","CVE-2021-1000"]);
 });
+
+
+test("RSS parser extracts source-labelled headlines and publication dates without accepting unsafe URLs", async () => {
+  const { parseRssFeedItems } = await import("../lib/contracts.mjs");
+  const xml = \`<?xml version="1.0"?><rss version="2.0"><channel>
+    <item><title><![CDATA[World &amp; Markets]]></title><link>https://news.example/world</link><pubDate>Mon, 14 Dec 2026 10:00:00 GMT</pubDate></item>
+    <item><title>Unsafe</title><link>javascript:alert(1)</link><pubDate>Mon, 14 Dec 2026 11:00:00 GMT</pubDate></item>
+    <item><title>Old headline</title><link>http://news.example/old</link></item>
+  </channel></rss>\`;
+  const result = parseRssFeedItems(xml,"Publisher A",10);
+  assert.equal(result.length,1);
+  assert.equal(result[0].title,"World & Markets");
+  assert.equal(result[0].domain,"news.example");
+  assert.equal(result[0].sourceLabel,"Publisher A");
+  assert.equal(result[0].publishedAt,"2026-12-14T10:00:00.000Z");
+});
+
+test("RSS parser returns empty for malformed and non-RSS content", async () => {
+  const { parseRssFeedItems } = await import("../lib/contracts.mjs");
+  assert.deepEqual(parseRssFeedItems("<html><body>Blocked</body></html>","Feed"),[]);
+  assert.deepEqual(parseRssFeedItems("", "Feed"),[]);
+});
