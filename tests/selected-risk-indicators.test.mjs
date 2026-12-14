@@ -148,3 +148,39 @@ test('invalid coordinates and missing selections fail closed', () => {
     selectedItem: { kind: 'event', id: 'missing' }, events: [],
   }), null);
 });
+
+
+test('partial escalation uses only supported dimensions and reports weighted coverage', () => {
+  const snapshot = computeSelectedRiskIndicators({
+    selectedItem: { kind: 'event', id: 'e1' },
+    events: [event('e1', 0, 0, { marketImpactBps: null })],
+  });
+  assert.equal(snapshot.indicators.escalation, 74);
+  assert.equal(snapshot.escalationCoveragePct, 80);
+  const sparse = computeSelectedRiskIndicators({
+    selectedItem: { kind: 'event', id: 'e1' },
+    events: [event('e1', 0, 0, { disinfoVelocity: null, marketImpactBps: null })],
+  });
+  assert.equal(sparse.indicators.escalation, null);
+  assert.equal(sparse.escalationCoveragePct, 45);
+});
+
+test('selected map indicators return explicit parent/child links and nearby context for map navigation', () => {
+  const events = [
+    event('root', 0, 0),
+    event('selected', 0.2, 0, { parentEventId: 'root' }),
+    event('nearby', 0.8, 0),
+    event('distant', 10, 10),
+  ];
+  const signals = [signal('near-signal', 0.4, 0.2)];
+  const snapshot = computeSelectedRiskIndicators({
+    selectedItem: { kind: 'event', id: 'selected' },
+    events,
+    signals,
+  });
+  assert.ok(snapshot.relatedRecords.some((item) => item.id === 'root' && item.relationship === 'linked_event'));
+  assert.ok(snapshot.relatedRecords.some((item) => item.id === 'nearby' && item.relationship === 'nearby_context'));
+  assert.ok(snapshot.relatedRecords.some((item) => item.id === 'near-signal' && item.relationship === 'nearby_context'));
+  assert.equal(snapshot.relatedRecords.some((item) => item.id === 'distant'), false);
+  assert.ok(snapshot.relatedRecords.every((item) => !('accountId' in item)));
+});
