@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeUsgsFeature, normalizeEonetFeature } from "../lib/contracts.mjs";
+import {
+  normalizeUsgsFeature,
+  normalizeEonetFeature,
+  normalizeEonetFeatures,
+  normalizeKevVulnerabilities
+} from "../lib/contracts.mjs";
 
 test("USGS coordinates and provenance are normalized without inventing location", () => {
   const item = normalizeUsgsFeature({
@@ -12,20 +17,43 @@ test("USGS coordinates and provenance are normalized without inventing location"
   assert.equal(item.latitude, 34);
   assert.equal(item.source, "USGS ComCat");
   assert.equal(item.magnitude, 2.1);
+  assert.equal(item.id, "us7000test");
 });
 
-test("invalid USGS coordinates are rejected", () => {
-  assert.equal(normalizeUsgsFeature({ geometry: { coordinates: [181, 20] }, properties: {} }), null);
-  assert.equal(normalizeUsgsFeature({ geometry: { coordinates: [0] }, properties: {} }), null);
+test("invalid USGS coordinates and ID-less records are rejected", () => {
+  assert.equal(normalizeUsgsFeature({ id:"invalid", geometry: { coordinates: [181, 20] }, properties: {} }), null);
+  assert.equal(normalizeUsgsFeature({ id:"invalid", geometry: { coordinates: [0] }, properties: {} }), null);
+  assert.equal(normalizeUsgsFeature({ geometry: { coordinates: [0, 0] }, properties: {} }), null);
 });
 
-test("EONET only maps point geometries with valid coordinates", () => {
+test("EONET only maps point geometries with valid coordinates and stable event ID", () => {
   const item = normalizeEonetFeature({
-    id: "EONET_1",
     geometry: { type: "Point", coordinates: [36.8, -1.2] },
-    properties: { title: "Example wildfire", date: "2026-12-14T10:00:00Z", link: "https://eonet.gsfc.nasa.gov/example" }
+    properties: { title: "Example wildfire", date: "2026-12-14T10:00:00Z", link: "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_1/geojson" }
   });
   assert.equal(item.kind, "hazard");
   assert.equal(item.source, "NASA EONET v3");
+  assert.equal(item.id, "eonet-EONET_1");
   assert.equal(normalizeEonetFeature({ geometry: { type: "LineString", coordinates: [] }, properties: {} }), null);
+});
+
+test("EONET track points collapse to the latest point per source event", () => {
+  const features = [
+    { geometry: {type:"Point",coordinates:[20,10]}, properties: {title:"Cyclone",date:"2026-12-13T06:00:00Z",link:"https://eonet.gsfc.nasa.gov/api/v3/events/EONET_2/geojson"} },
+    { geometry: {type:"Point",coordinates:[21,11]}, properties: {title:"Cyclone",date:"2026-12-14T06:00:00Z",link:"https://eonet.gsfc.nasa.gov/api/v3/events/EONET_2/geojson"} },
+    { geometry: {type:"Point",coordinates:[30,15]}, properties: {title:"Fire",date:"2026-12-14T02:00:00Z",link:"https://eonet.gsfc.nasa.gov/api/v3/events/EONET_3/geojson"} }
+  ];
+  const result = normalizeEonetFeatures(features);
+  assert.equal(result.length,2);
+  assert.equal(result.find(item=>item.id==="eonet-EONET_2").longitude,21);
+  assert.equal(new Set(result.map(item=>item.id)).size,2);
+});
+
+test("CISA KEV records are validated and sorted newest first", () => {
+  const result = normalizeKevVulnerabilities([
+    {cveID:"CVE-2021-1000",dateAdded:"2021-01-01"},
+    {cveID:"CVE-2026-3000",dateAdded:"2026-12-13"},
+    {cveID:"bad-id",dateAdded:"2026-12-14"}
+  ],20);
+  assert.deepEqual(result.map(item=>item.cveID),["CVE-2026-3000","CVE-2021-1000"]);
 });
