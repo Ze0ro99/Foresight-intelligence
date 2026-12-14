@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Globe2, RefreshCw, Search, Shield, Signal, Waves } from "lucide-react";
+import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Globe2, RefreshCw, Signal } from "lucide-react";
 import WorldMap from "@/components/WorldMap";
 import type { IntelligencePayload, Observation } from "@/lib/contracts";
 
@@ -14,6 +14,7 @@ export default function HomePage() {
   const [selected, setSelected] = useState<Observation | null>(null);
   const [filter, setFilter] = useState<"all" | "earthquake" | "hazard">("all");
   const [busy, setBusy] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [locale, setLocale] = useState<"en" | "ar">("en");
   const [theme, setTheme] = useState<"dark" | "light" | "system">("dark");
   const [lastError, setLastError] = useState(false);
@@ -21,14 +22,17 @@ export default function HomePage() {
   const refresh = useCallback(async () => {
     setBusy(true);
     try {
-      const response = await fetch("/api/overview", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+      const response = await fetch("/api/overview", { cache: "no-store", signal: AbortSignal.timeout(18000) });
       const body = await response.json() as IntelligencePayload;
       setData(body);
       setLastError(!response.ok || body.status === "unavailable");
     } catch {
       setLastError(true);
       setData(current => ({ ...current, status: "unavailable" }));
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+      setHasLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -61,17 +65,31 @@ export default function HomePage() {
     () => data.observations.filter(item => filter === "all" || item.kind === filter),
     [data.observations, filter]
   );
-  const counts = { earthquakes: data.observations.filter(item => item.kind === "earthquake").length, hazards: data.observations.filter(item => item.kind === "hazard").length };
-  const sourceSummary = data.sources.length ? data.sources.filter(s => s.status === "connected").length + "/" + data.sources.length : "—";
+  const counts = {
+    earthquakes: data.observations.filter(item => item.kind === "earthquake").length,
+    hazards: data.observations.filter(item => item.kind === "hazard").length
+  };
+  const sourceSummary = data.sources.length
+    ? data.sources.filter(source => source.status === "connected").length + "/" + data.sources.length
+    : "—";
   const text = locale === "ar";
-  const fmt = (value: string | null) => value ? new Intl.DateTimeFormat(text ? "ar-JO" : "en-GB", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "—";
+  const statusLabel = !hasLoaded
+    ? (text ? "جار الاتصال" : "CONNECTING")
+    : data.status === "connected"
+      ? (text ? "متصل" : "LIVE SOURCES")
+      : data.status === "partial"
+        ? (text ? "تغطية جزئية" : "PARTIAL COVERAGE")
+        : (text ? "غير متاح" : "SOURCE UNAVAILABLE");
+  const fmt = (value: string | null) => value
+    ? new Intl.DateTimeFormat(text ? "ar-JO" : "en-GB", { dateStyle: "short", timeStyle: "short" }).format(new Date(value))
+    : "—";
 
   return (
     <main className="shell" dir={text ? "rtl" : "ltr"}>
       <header className="topbar">
         <div className="brand"><span className="brand-mark"><Globe2 size={16}/></span><span>FORESIGHT <span style={{color:"var(--cyan)"}}>INTELLIGENCE</span><small style={{display:"block"}}>GLOBAL SITUATION DESK</small></span></div>
         <div className="top-actions">
-          <span className={"pill " + (data.status === "connected" ? "" : "badge warn")}><i className="dot"/>{data.status === "connected" ? (text ? "متصل" : "LIVE SOURCES") : data.status === "partial" ? (text ? "تغطية جزئية" : "PARTIAL COVERAGE") : (text ? "غير متاح" : "SOURCE UNAVAILABLE")}</span>
+          <span className={"pill " + (hasLoaded && data.status === "connected" ? "" : "badge warn")}><i className="dot"/>{statusLabel}</span>
           <button className="toolbtn wide" onClick={() => setTheme(theme === "dark" ? "light" : theme === "light" ? "system" : "dark")}>{text ? "المظهر" : "Theme"}: {theme}</button>
           <select className="select" aria-label="Language" value={locale} onChange={event => setLocale(event.target.value as "ar" | "en")}><option value="en">EN</option><option value="ar">عربي</option></select>
           <button className="toolbtn" onClick={() => void refresh()} disabled={busy}><RefreshCw size={13}/></button>
@@ -85,9 +103,9 @@ export default function HomePage() {
             <div className="eyebrow">{text ? "تغطية المصادر" : "Source coverage"}</div>
             <div className="kpi">
               <div className="kpi-card"><div className="kpi-value">{sourceSummary}</div><div className="kpi-label">{text ? "مصادر متاحة" : "providers connected"}</div></div>
-              <div className="kpi-card"><div className="kpi-value">{data.observations.length}</div><div className="kpi-label">{text ? "ملاحظات جغرافية" : "geolocated observations"}</div></div>
-              <div className="kpi-card"><div className="kpi-value">{counts.earthquakes}</div><div className="kpi-label">USGS events</div></div>
-              <div className="kpi-card"><div className="kpi-value">{counts.hazards}</div><div className="kpi-label">NASA EONET</div></div>
+              <div className="kpi-card"><div className="kpi-value">{hasLoaded ? data.observations.length : "—"}</div><div className="kpi-label">{text ? "ملاحظات جغرافية" : "geolocated observations"}</div></div>
+              <div className="kpi-card"><div className="kpi-value">{hasLoaded ? counts.earthquakes : "—"}</div><div className="kpi-label">USGS events</div></div>
+              <div className="kpi-card"><div className="kpi-value">{hasLoaded ? counts.hazards : "—"}</div><div className="kpi-label">NASA EONET</div></div>
             </div>
           </section>
           <section className="panel-section">
@@ -102,14 +120,14 @@ export default function HomePage() {
               <div style={{display:"flex",justifyContent:"space-between",gap:6}}><strong className="observation-title">{source.label}</strong><span className={"badge " + (source.status==="connected"?"live":"warn")}>{source.status}</span></div>
               <div className="observation-meta"><span>{source.count === null ? "—" : source.count + " records"}</span><span>{fmt(source.updatedAt)}</span></div>
               {source.error && <div className="observation-meta" style={{color:"var(--amber)"}}>{source.error}</div>}
-            </div>) : <div className="empty">{busy ? "Checking providers…" : "No provider status available yet."}</div>}
+            </div>) : <div className="empty">{!hasLoaded || busy ? "Checking providers…" : "No provider status available yet."}</div>}
           </section>
         </aside>
 
         <section className="map-panel" aria-label="Global map workspace">
           <div className="map-head">
             <div className="pill"><i className="dot"/>{text ? "الخريطة العالمية" : "WORLD MAP"}</div>
-            <div className="badge">{observations.length} GEO-OBSERVATIONS</div>
+            <div className="badge">{hasLoaded ? observations.length : "—"} GEO-OBSERVATIONS</div>
           </div>
           <WorldMap observations={observations} onSelect={setSelected}/>
           <div className="map-overlay">
@@ -124,13 +142,13 @@ export default function HomePage() {
 
         <aside className="panel right-panel">
           <section>
-            <div className="panel-head"><span><AlertTriangle size={13}/> {text ? "التنبيهات" : "Alerts"}</span><span className="badge">{data.kev.length} KEV</span></div>
+            <div className="panel-head"><span><AlertTriangle size={13}/> {text ? "التنبيهات" : "Alerts"}</span><span className="badge">{hasLoaded ? data.kev.length : "—"} KEV</span></div>
             <div className="panel-section">
               <div className="eyebrow">{text ? "ثغرات مستغلة معروفة" : "Known exploited vulnerabilities"}</div>
               {data.kev.length ? data.kev.slice(0,8).map(item => <div className="observation" key={item.cveID}>
                 <div className="observation-title">{item.cveID} · {item.vulnerabilityName}</div>
                 <div className="observation-meta"><span>{item.vendorProject} / {item.product}</span><span>Due {item.dueDate || "not supplied"}</span></div>
-              </div>) : <div className="empty">{data.sources.find(item=>item.id==="cisa")?.status==="unavailable" ? "CISA feed unavailable — no zero-risk inference." : "No KEV records returned."}</div>}
+              </div>) : <div className="empty">{!hasLoaded ? "Checking CISA KEV…" : data.sources.find(item=>item.id==="cisa")?.status==="unavailable" ? "CISA feed unavailable — no zero-risk inference." : "No KEV records returned."}</div>}
             </div>
           </section>
           <section>
@@ -139,17 +157,17 @@ export default function HomePage() {
               {data.markets.length ? data.markets.map(item => <div className="market-row" key={item.symbol}>
                 <strong>{item.symbol.replace("USDT","")}</strong>
                 <span className={"market-change " + (item.changePercent >= 0 ? "up" : "down")}>{item.changePercent >= 0 ? <ArrowUpRight size={12}/> : <ArrowDownRight size={12}/>} {item.changePercent.toFixed(2)}%</span>
-              </div>) : <div className="empty">Market feed unavailable; no price estimates are fabricated.</div>}
+              </div>) : <div className="empty">{!hasLoaded ? "Checking public market feed…" : "Market feed unavailable; no price estimates are fabricated."}</div>}
               <div className="observation-meta" style={{marginTop:8}}>Public percentage movement only; not PI/PFO price, platform revenue or investment advice.</div>
             </div>
           </section>
           <section>
-            <div className="panel-head"><span><Signal size={13}/> {text ? "آخر الأخبار" : "Latest headlines"}</span><span className="badge">{data.news.length}</span></div>
+            <div className="panel-head"><span><Signal size={13}/> {text ? "آخر الأخبار" : "Latest headlines"}</span><span className="badge">{hasLoaded ? data.news.length : "—"}</span></div>
             <div className="panel-section">
               {data.news.length ? data.news.slice(0,7).map((item,index) => <div className="observation" key={item.url + index}>
                 <a className="observation-title" href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>
                 <div className="observation-meta"><span>{item.domain}</span><span>{item.publishedAt ?? "Publication time not supplied"}</span></div>
-              </div>) : <div className="empty">News discovery unavailable; no headlines inferred.</div>}
+              </div>) : <div className="empty">{!hasLoaded ? "Checking global news feed…" : "News discovery unavailable; no headlines inferred."}</div>}
             </div>
           </section>
         </aside>
